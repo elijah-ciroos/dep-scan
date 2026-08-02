@@ -726,6 +726,20 @@ def run_depscan(args):
                     "operations_bom_file": operations_bom_file,
                 },
             )
+            # In lifecycle-analysis mode, create_bom() delegates to
+            # create_lifecycle_boms(), which never writes the plain
+            # `bom_file` path (`sbom-<type>.cdx.json`) -- it writes
+            # sbom-prebuild-/sbom-build-/sbom-postbuild-<type>.cdx.json
+            # instead. Left un-reset, `bom_file` keeps pointing at a path
+            # that was never written, and --csaf later silently picks that
+            # nonexistent placeholder over the real, already-produced VDR
+            # file (`csaf_bom_file = bom_file or vdr_file` is truthy either
+            # way), so CSAF export fails to open it and returns None with no
+            # visible error. Resetting bom_file here lets that fallback work
+            # correctly, mirroring what the `elif bom_dir_mode:` branch above
+            # already does for the same "no single bom_file exists" case.
+            if depscan_options.get("lifecycle_analysis_mode"):
+                bom_file = None
         if not creation_status:
             LOG.warning(
                 "The BOM file `%s` was not created successfully. Set the `SCAN_DEBUG_MODE=debug` environment variable to troubleshoot.",
